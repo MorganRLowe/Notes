@@ -8,10 +8,10 @@ import com.example.notes.data.Note
 import com.example.notes.data.NoteDao
 import com.example.notes.data.NotesDatabase
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,60 +20,72 @@ import java.io.IOException
 @RunWith(AndroidJUnit4::class)
 class NoteDaoTest {
 
-    private lateinit var db: NotesDatabase
     private lateinit var noteDao: NoteDao
+    private lateinit var notesDatabase: NotesDatabase
 
-    private val note1 = Note(id = 1, title = "Note 1", content = "Content 1", timestamp = 1L)
-    private val note2 = Note(id = 2, title = "Note 2", content = "Content 2", timestamp = 2L)
+    private val note1 = Note(id = 1, title = "Grocery list", content = "milk, eggs, bread", timestamp = 1L)
+    private val note2 = Note(id = 2, title = "Movie night", content = "popcorn and Dune", timestamp = 2L)
 
     @Before
     fun createDb() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(context, NotesDatabase::class.java)
+        notesDatabase = Room.inMemoryDatabaseBuilder(context, NotesDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        noteDao = db.noteDao()
+        noteDao = notesDatabase.noteDao()
     }
 
     @After
     @Throws(IOException::class)
     fun closeDb() {
-        db.close()
+        notesDatabase.close()
     }
 
-    @Test
-    fun testInsertNote() = runTest {
+    private suspend fun addOneNoteToDb() {
         noteDao.insert(note1)
-        val retrieved = noteDao.getNoteById(1)
-        assertEquals(note1.title, retrieved?.title)
-        assertEquals(note1.content, retrieved?.content)
     }
 
-    @Test
-    fun testRetrieveNotes() = runTest {
+    private suspend fun addTwoNotesToDb() {
         noteDao.insert(note1)
         noteDao.insert(note2)
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun testInsertNote() = runBlocking {
+        addOneNoteToDb()
         val allNotes = noteDao.getAllNotes().first()
-        assertEquals(2, allNotes.size)
-        assertEquals(note2.title, allNotes[0].title)
-        assertEquals(note1.title, allNotes[1].title)
+        assertEquals(allNotes[0], note1)
     }
 
     @Test
-    fun testUpdateNote() = runTest {
-        noteDao.insert(note1)
-        val edited = note1.copy(title = "Updated", content = "Updated content")
-        noteDao.update(edited)
-        val retrieved = noteDao.getNoteById(1)
-        assertEquals("Updated", retrieved?.title)
-        assertEquals("Updated content", retrieved?.content)
+    @Throws(Exception::class)
+    fun testRetrieveNotes() = runBlocking {
+        addTwoNotesToDb()
+        val allNotes = noteDao.getAllNotes().first()
+        assertEquals(allNotes[0], note2)
+        assertEquals(allNotes[1], note1)
     }
 
     @Test
-    fun testDeleteNote() = runTest {
-        noteDao.insert(note1)
+    @Throws(Exception::class)
+    fun testUpdateNote() = runBlocking {
+        addTwoNotesToDb()
+        noteDao.update(Note(id = 1, title = "Updated 1", content = "Updated content 1", timestamp = 1L))
+        noteDao.update(Note(id = 2, title = "Updated 2", content = "Updated content 2", timestamp = 2L))
+
+        val allNotes = noteDao.getAllNotes().first()
+        assertEquals(allNotes[0], Note(id = 2, title = "Updated 2", content = "Updated content 2", timestamp = 2L))
+        assertEquals(allNotes[1], Note(id = 1, title = "Updated 1", content = "Updated content 1", timestamp = 1L))
+    }
+
+    @Test
+    @Throws(Exception::class)
+    fun testDeleteNote() = runBlocking {
+        addTwoNotesToDb()
         noteDao.delete(note1)
-        val retrieved = noteDao.getNoteById(1)
-        assertNull(retrieved)
+        noteDao.delete(note2)
+        val allNotes = noteDao.getAllNotes().first()
+        assertTrue(allNotes.isEmpty())
     }
 }

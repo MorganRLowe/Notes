@@ -20,7 +20,7 @@ abstract class NotesDatabase : RoomDatabase() {
                     NotesDatabase::class.java,
                     "notes_database"
                 )
-                    .build()                           // actually create the database object
+                    .build()
                     .also { Instance = it }
 
             }
